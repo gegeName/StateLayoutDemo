@@ -1,0 +1,4 @@
+jdk:
+  - openjdk17
+install:
+  - ./gradlew :statelayout:publishToMavenLocal -PVERSION_NAME=$VERSION
