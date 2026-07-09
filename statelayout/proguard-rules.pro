@@ -1,23 +1,15 @@
 # statelayout 自身 release minify 时的混淆规则。
-# AAR 默认不开 minify,这份是为开了 minify 的极端场景兜底。
+# AAR 默认不开 minify；这里与 consumer-rules 保持同样的最小保护范围。
 
--keepattributes Signature, InnerClasses, EnclosingMethod
-
-# 自定义 View 4 个构造器
--keep public class com.chat.statelayout.** {
+# XML inflate 需要稳定的 View 类名和构造器。
+-keep,allowoptimization public class com.chat.statelayout.StateLayout {
     public <init>(android.content.Context);
     public <init>(android.content.Context, android.util.AttributeSet);
     public <init>(android.content.Context, android.util.AttributeSet, int);
-    public <init>(android.content.Context, android.util.AttributeSet, int, int);
 }
 
-# 自定义属性
--keepclassmembers class **.R$styleable {
-    public static <fields>;
+# 自定义属性读取只需要本库 StateLayout 对应的 styleable 字段。
+-keepclassmembers,allowoptimization,allowobfuscation class com.chat.statelayout.R$styleable {
+    public static int[] StateLayout;
+    public static int StateLayout_*;
 }
-
-# 公共 API
--keep public class com.chat.statelayout.** { public protected *; }
-
-# Kotlin 元数据
--keep class kotlin.Metadata { *; }

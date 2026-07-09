@@ -1,25 +1,16 @@
-# statelayout consumer ProGuard rules
-# 业务方接入此 AAR 时自动应用,不需要手动配置。
+# statelayout consumer ProGuard rules.
+# 业务方接入此 AAR 时自动应用；规则只覆盖 XML inflate 和自定义属性读取所需边界。
 
-# ─── 自定义 View(XML inflate) ─────────────────────────────────────────────
-# StateLayout 通过 XML <com.example.statelayout.StateLayout> 引用,LayoutInflater
-# 反射 (Context, AttributeSet) 构造器实例化;类名/构造器都不能被混淆。
--keep public class com.chat.statelayout.** {
+# 自定义 View 可能在 XML 中以 <com.chat.statelayout.StateLayout> 引用。
+# LayoutInflater 依赖原始类名和 View 构造器，其余 API 交给 R8 正常收缩/混淆。
+-keep,allowoptimization public class com.chat.statelayout.StateLayout {
     public <init>(android.content.Context);
     public <init>(android.content.Context, android.util.AttributeSet);
     public <init>(android.content.Context, android.util.AttributeSet, int);
-    public <init>(android.content.Context, android.util.AttributeSet, int, int);
 }
 
-# ─── R.styleable ─────────────────────────────────────────────────────────────
-# 自定义属性(stlStateBackground 等)通过 R.styleable.StateLayout_xxx 下标读,
-# 字段被 R8 优化掉就读不到值。
--keepclassmembers class **.R$styleable {
-    public static <fields>;
+# 仅保留本库 StateLayout 的 styleable 字段，避免扩大到业务方所有 R.styleable。
+-keepclassmembers,allowoptimization,allowobfuscation class com.chat.statelayout.R$styleable {
+    public static int[] StateLayout;
+    public static int StateLayout_*;
 }
-
-# ─── State 枚举 / 顶层扩展 ──────────────────────────────────────────────────
-# 业务方可能反射 / Kotlin 顶层函数调用 setState(State.EMPTY) 等,保元数据。
--keep class com.chat.statelayout.StateLayout$State { *; }
--keep class com.chat.statelayout.StateLayoutExtKt { *; }
--keep class kotlin.Metadata { *; }
