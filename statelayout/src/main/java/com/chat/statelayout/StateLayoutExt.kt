@@ -27,7 +27,7 @@ fun View.wrapWithStateLayout(
     onRetry: (() -> Unit)? = null,
 ): StateLayout {
     val parent = parent as? ViewGroup
-        ?: error("View 还未 attach 到任何 ViewGroup，无法包裹（请改包子节点或用 Fragment.installStateLayout）")
+        ?: error(StateLayoutTexts.getDefault().getViewNotAttachedError(context))
     val state = StateLayout(context).apply {
         id = View.generateViewId()
         setStateMargin(startMarginPx, topMarginPx, endMarginPx, bottomMarginPx)
@@ -47,7 +47,8 @@ fun Activity.installStateLayout(
     onRetry: (() -> Unit)? = null,
 ): StateLayout {
     val root = findViewById<ViewGroup>(android.R.id.content)
-    val content = root.getChildAt(0) ?: error("Activity 还未 setContentView")
+    val content = root.getChildAt(0)
+        ?: error(StateLayoutTexts.getDefault().getActivityContentMissingError(this))
     return content.wrapWithStateLayout(
         topMarginPx, bottomMarginPx, startMarginPx, endMarginPx, stateBackgroundRes, onRetry
     )

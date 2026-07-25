@@ -5,6 +5,9 @@
         <!-- 加载中状态的布局资源；不传则使用 mylibrary 默认的 layout_state_loading（居中 ProgressBar）。 -->
         <attr name="stlLoadingLayout" format="reference" />
 
+        <!-- 加载中默认文案，写到布局里 id=tvPageStateLoading 的 TextView。运行时可被 setLoadingText 覆盖。 -->
+        <attr name="stlLoadingText" format="string" />
+
         <!-- 空数据状态的布局资源；默认 layout_state_empty（含 id=tvPageStateEmpty 的文本）。 -->
         <attr name="stlEmptyLayout" format="reference" />
 

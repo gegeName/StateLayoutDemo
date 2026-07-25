@@ -31,6 +31,8 @@ open class StateLayout @JvmOverloads constructor(
     private var mEmptyLayoutId: Int = R.layout.layout_state_empty
     private var mErrorLayoutId: Int = R.layout.layout_state_error
 
+    private var mTexts: StateLayoutTexts = StateLayoutTexts.getDefault()
+    private var mLoadingText: CharSequence? = null
     private var mEmptyText: CharSequence? = null
     private var mErrorText: CharSequence? = null
     private var mStateBackgroundRes: Int = 0
@@ -60,6 +62,7 @@ open class StateLayout @JvmOverloads constructor(
                     getResourceId(R.styleable.StateLayout_stlEmptyLayout, mEmptyLayoutId)
                 mErrorLayoutId =
                     getResourceId(R.styleable.StateLayout_stlErrorLayout, mErrorLayoutId)
+                mLoadingText = getText(R.styleable.StateLayout_stlLoadingText)
                 mEmptyText = getText(R.styleable.StateLayout_stlEmptyText)
                 mErrorText = getText(R.styleable.StateLayout_stlErrorText)
                 mRetryText = getText(R.styleable.StateLayout_stlRetryText)
@@ -78,7 +81,7 @@ open class StateLayout @JvmOverloads constructor(
 
     override fun onFinishInflate() {
         super.onFinishInflate()
-        check(childCount <= 1) { "StateLayout only allows a single direct child as content" }
+        check(childCount <= 1) { mTexts.getSingleChildError(context) }
         if (childCount == 1) mContentView = getChildAt(0)
         if (mPendingDefaultState != State.SUCCESS) setState(mPendingDefaultState)
     }
@@ -89,6 +92,11 @@ open class StateLayout @JvmOverloads constructor(
     fun showError() = setState(State.ERROR)
     fun showSuccess() = setState(State.SUCCESS)
     fun showPageLoading() = setState(State.LOADING)
+
+    fun setTexts(texts: StateLayoutTexts) {
+        mTexts = texts
+        applyStateTexts()
+    }
 
     fun setState(state: State) {
         if (mState == state) return
@@ -123,23 +131,31 @@ open class StateLayout @JvmOverloads constructor(
         }
     }
 
+    fun setLoadingText(text: CharSequence?) {
+        mLoadingText = text
+        mLoadingView?.findViewById<TextView>(R.id.tvPageStateLoading)?.text =
+            resolveLoadingText()
+    }
+
+    fun setLoadingText(@StringRes resId: Int) = setLoadingText(context.getText(resId))
+
     fun setEmptyText(text: CharSequence?) {
         mEmptyText = text
-        mEmptyView?.findViewById<TextView>(R.id.tvPageStateEmpty)?.text = text
+        mEmptyView?.findViewById<TextView>(R.id.tvPageStateEmpty)?.text = resolveEmptyText()
     }
 
     fun setEmptyText(@StringRes resId: Int) = setEmptyText(context.getText(resId))
 
     fun setErrorText(text: CharSequence?) {
         mErrorText = text
-        mErrorView?.findViewById<TextView>(R.id.tvPageStateError)?.text = text
+        mErrorView?.findViewById<TextView>(R.id.tvPageStateError)?.text = resolveErrorText()
     }
 
     fun setErrorText(@StringRes resId: Int) = setErrorText(context.getText(resId))
 
     fun setRetryText(text: CharSequence?) {
         mRetryText = text
-        mErrorView?.findViewById<TextView>(R.id.btnPageStateRetry)?.text = text
+        mErrorView?.findViewById<TextView>(R.id.btnPageStateRetry)?.text = resolveRetryText()
     }
 
     fun setOnRetryClickListener(listener: (() -> Unit)?) {
@@ -189,6 +205,15 @@ open class StateLayout @JvmOverloads constructor(
         }
     }
 
+    fun setLoadingView(view: View) {
+        if (mLoadingView === view) return
+        mLoadingView?.let { removeView(it) }
+        attachStateView(view)
+        view.findViewById<TextView>(R.id.tvPageStateLoading)?.text = resolveLoadingText()
+        view.isVisible = mState == State.LOADING
+        mLoadingView = view
+    }
+
     fun setEmptyLayout(@LayoutRes layoutId: Int) {
         if (mEmptyLayoutId == layoutId && mEmptyView != null) return
         mEmptyLayoutId = layoutId
@@ -197,6 +222,15 @@ open class StateLayout @JvmOverloads constructor(
             ensureEmptyView()
             mEmptyView?.isVisible = true
         }
+    }
+
+    fun setEmptyView(view: View) {
+        if (mEmptyView === view) return
+        mEmptyView?.let { removeView(it) }
+        attachStateView(view)
+        view.findViewById<TextView>(R.id.tvPageStateEmpty)?.text = resolveEmptyText()
+        view.isVisible = mState == State.EMPTY
+        mEmptyView = view
     }
 
     fun setErrorLayout(@LayoutRes layoutId: Int) {
@@ -209,12 +243,26 @@ open class StateLayout @JvmOverloads constructor(
         }
     }
 
+    fun setErrorView(view: View) {
+        if (mErrorView === view) return
+        mErrorView?.let { removeView(it) }
+        attachStateView(view)
+        view.findViewById<TextView>(R.id.tvPageStateError)?.text = resolveErrorText()
+        view.findViewById<TextView>(R.id.btnPageStateRetry)?.let { btn ->
+            btn.text = resolveRetryText()
+            btn.setOnClickListener { mRetryListener?.invoke() }
+        }
+        view.isVisible = mState == State.ERROR
+        mErrorView = view
+    }
+
     private fun ensureLoadingView() {
         if (mLoadingView != null) return
         val v = LayoutInflater.from(context).inflate(mLoadingLayoutId, this, false)
         if (mStateBackgroundRes != 0) v.setBackgroundResource(mStateBackgroundRes)
         addView(v, buildStateLp(v.layoutParams))
         v.isVisible = false
+        v.findViewById<TextView>(R.id.tvPageStateLoading)?.text = resolveLoadingText()
         mLoadingView = v
     }
 
@@ -224,8 +272,7 @@ open class StateLayout @JvmOverloads constructor(
         if (mStateBackgroundRes != 0) v.setBackgroundResource(mStateBackgroundRes)
         addView(v, buildStateLp(v.layoutParams))
         v.isVisible = false
-        v.findViewById<TextView>(R.id.tvPageStateEmpty)
-            ?.let { tv -> mEmptyText?.let { tv.text = it } }
+        v.findViewById<TextView>(R.id.tvPageStateEmpty)?.text = resolveEmptyText()
         mEmptyView = v
     }
 
@@ -235,10 +282,9 @@ open class StateLayout @JvmOverloads constructor(
         if (mStateBackgroundRes != 0) v.setBackgroundResource(mStateBackgroundRes)
         addView(v, buildStateLp(v.layoutParams))
         v.isVisible = false
-        v.findViewById<TextView>(R.id.tvPageStateError)
-            ?.let { tv -> mErrorText?.let { tv.text = it } }
+        v.findViewById<TextView>(R.id.tvPageStateError)?.text = resolveErrorText()
         v.findViewById<TextView>(R.id.btnPageStateRetry)?.let { btn ->
-            mRetryText?.let { btn.text = it }
+            btn.text = resolveRetryText()
             btn.setOnClickListener { mRetryListener?.invoke() }
         }
         mErrorView = v
@@ -256,6 +302,28 @@ open class StateLayout @JvmOverloads constructor(
         lp.bottomMargin = mStateMarginBottom
         return lp
     }
+
+    private fun attachStateView(view: View) {
+        (view.parent as? ViewGroup)?.removeView(view)
+        if (mStateBackgroundRes != 0) view.setBackgroundResource(mStateBackgroundRes)
+        addView(view, buildStateLp(view.layoutParams))
+    }
+
+    private fun applyStateTexts() {
+        mLoadingView?.findViewById<TextView>(R.id.tvPageStateLoading)?.text =
+            resolveLoadingText()
+        mEmptyView?.findViewById<TextView>(R.id.tvPageStateEmpty)?.text = resolveEmptyText()
+        mErrorView?.findViewById<TextView>(R.id.tvPageStateError)?.text = resolveErrorText()
+        mErrorView?.findViewById<TextView>(R.id.btnPageStateRetry)?.text = resolveRetryText()
+    }
+
+    private fun resolveLoadingText(): CharSequence = mLoadingText ?: mTexts.getLoadingText(context)
+
+    private fun resolveEmptyText(): CharSequence = mEmptyText ?: mTexts.getEmptyText(context)
+
+    private fun resolveErrorText(): CharSequence = mErrorText ?: mTexts.getErrorText(context)
+
+    private fun resolveRetryText(): CharSequence = mRetryText ?: mTexts.getRetryText(context)
 
     private fun applyMargin(view: View?) {
         view ?: return

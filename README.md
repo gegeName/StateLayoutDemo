@@ -52,6 +52,7 @@ dependencies {
 | --- | --- |
 | `stlDefaultState` | 初始状态：`success`、`loading`、`empty`、`error` |
 | `stlLoadingLayout` | 自定义 loading 布局 |
+| `stlLoadingText` | 加载中文案 |
 | `stlEmptyLayout` | 自定义 empty 布局 |
 | `stlErrorLayout` | 自定义 error 布局 |
 | `stlEmptyText` | 空状态文案 |
@@ -68,6 +69,7 @@ stateLayout.showEmpty()
 stateLayout.showError()
 stateLayout.showSuccess()
 
+stateLayout.setLoadingText(R.string.loading)
 stateLayout.setEmptyText("暂无内容")
 stateLayout.setErrorText("网络异常")
 stateLayout.setRetryText("重新加载")
@@ -95,6 +97,41 @@ val stateLayout = installStateLayout(
 )
 ```
 
+## 多语言文案
+
+默认文案集中在 `StateLayoutTexts` 中，业务方可以在 `Application` 初始化时替换成自己的多语言资源：
+
+```kotlin
+StateLayoutTexts.setDefault(
+    StateLayoutTexts(
+        loadingTextRes = R.string.common_loading,
+        emptyTextRes = R.string.common_empty,
+        errorTextRes = R.string.common_load_error,
+        retryTextRes = R.string.common_retry
+    )
+)
+```
+
+然后在业务模块中按 Android 标准资源目录提供多语言：
+
+```text
+res/values/strings.xml
+res/values-en/strings.xml
+```
+
+单个 `StateLayout` 也可以独立设置：
+
+```kotlin
+stateLayout.setTexts(
+    StateLayoutTexts(
+        loadingTextRes = R.string.page_loading,
+        emptyTextRes = R.string.page_empty,
+        errorTextRes = R.string.page_error,
+        retryTextRes = R.string.page_retry
+    )
+)
+```
+
 ## 使用规则
 
 - `StateLayout` 只能包含一个直接子 View，这个子 View 会作为 `success` 状态内容。
@@ -112,6 +149,7 @@ val stateLayout = installStateLayout(
 
 | 布局 | 可识别 id | 用途 |
 | --- | --- | --- |
+| loading 布局 | `@id/tvPageStateLoading` | 显示加载中文案 |
 | empty 布局 | `@id/tvPageStateEmpty` | 显示空状态文案 |
 | error 布局 | `@id/tvPageStateError` | 显示错误状态文案 |
 | error 布局 | `@id/btnPageStateRetry` | 显示重试文案并绑定点击事件 |
